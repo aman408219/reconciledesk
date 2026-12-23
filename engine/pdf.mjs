@@ -100,7 +100,7 @@ ${tables.map(tableHtml).join('\n')}
 
 function font() {
   try {
-    const f = new URL('../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2', import.meta.url);
+    const f = path.join(process.cwd(), 'node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2');
     return `@font-face{font-family:"Instrument Sans";font-weight:400 700;src:url(data:font/woff2;base64,${fs.readFileSync(f).toString('base64')}) format("woff2")}`;
   } catch {
     return '';
@@ -164,15 +164,24 @@ export function findBrowser() {
 
 const FOOTER = '<div style="width:100%;padding-right:30pt;text-align:right;font-size:7pt;color:#666;font-family:Arial,Helvetica,sans-serif">Page <span class="pageNumber"></span></div>';
 
+// On Vercel there is no Chrome, so a small Chromium made for serverless functions is used.
+async function launchOptions(puppeteer) {
+  const args = ['--no-first-run', '--disable-extensions', '--disable-gpu', '--hide-scrollbars'];
+  if (process.env.VERCEL && !process.env.CHROME_PATH) {
+    const { default: chromium } = await import('@sparticuz/chromium');
+    return { executablePath: await chromium.executablePath(), headless: 'shell', args: puppeteer.defaultArgs({ args: [...chromium.args, ...args], headless: 'shell' }) };
+  }
+  if (process.getuid?.() === 0) args.push('--no-sandbox'); // Chrome refuses to start as root otherwise
+  return { executablePath: findBrowser(), headless: true, args };
+}
+
 export async function writePdf(reports, file) {
   const html = pageHtml(reports);
-  const executablePath = findBrowser();
   const { default: puppeteer } = await import('puppeteer-core');
-  const args = ['--no-first-run', '--disable-extensions', '--disable-gpu', '--hide-scrollbars'];
-  if (process.getuid?.() === 0) args.push('--no-sandbox'); // Chrome refuses to start as root otherwise
+  const options = await launchOptions(puppeteer);
   let browser;
   try {
-    browser = await puppeteer.launch({ executablePath, headless: true, args, timeout: 60000 });
+    browser = await puppeteer.launch({ ...options, timeout: 60000 });
   } catch (e) {
     console.error(e);
     throw new UserError('The browser that makes the PDF would not start. Close any stuck Chrome or Edge windows and try again, or set CHROME_PATH to another browser.');

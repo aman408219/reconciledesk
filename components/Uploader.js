@@ -37,16 +37,26 @@ export default function Uploader() {
     e.preventDefault();
     if (mode === 'compare' && files.length !== 2) return setError('To compare, add exactly two files.');
     setBusy(true); setError('');
-    const body = new FormData();
-    files.forEach((f) => body.append('files', f));
-    body.append('mode', mode); body.append('tolerance', tol);
-    try {
-      const res = await fetch('/api/reports', { method: 'POST', body });
+    const post = async (url, body) => {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      return data;
+    };
+    try {
+      // The files go straight to Cloudinary, then the app makes the report from them.
+      const sign = await post('/api/uploads', { files: files.map((f) => ({ name: f.name, size: f.size })) });
+      await Promise.all(files.map(async (f, i) => {
+        const body = new FormData();
+        for (const [k, v] of Object.entries({ ...sign.uploads[i], api_key: sign.api_key })) body.append(k, v);
+        body.append('file', f);
+        const res = await fetch(sign.url, { method: 'POST', body });
+        if (!res.ok) throw new Error(`${f.name} could not be uploaded: ${(await res.json().catch(() => ({}))).error?.message || res.status}`);
+      }));
+      const data = await post('/api/reports', { id: sign.id, names: files.map((f) => f.name), mode, tolerance: tol });
       router.push(`/reports/${data.id}`); router.refresh();
     } catch (err) {
-      setError(err instanceof TypeError ? 'The app is not responding. Check that it is still running in the terminal.' : err.message);
+      setError(err instanceof TypeError ? 'The app or the file storage is not responding. Check your connection and try again.' : err.message);
       setBusy(false);
     }
   }
