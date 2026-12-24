@@ -33,11 +33,25 @@ export function tableForCheck(report, check) {
   return detailTables(report).findIndex((t) => t.title === title && problemCount(t) > 0);
 }
 
+/** The names a comparison uses for its two sides. For a workbook with several sheets they include the sheet, as in "Sales.xlsx - October". */
+export const comparedNames = (report) => (isCompare(report) ? report.subtitle.split('  vs  ') : []);
+
 /**
- * state: 'none' (nothing was reconciled), 'clean', 'rows' (totals agree, rows do not) or 'off' (a check disagrees).
+ * What limits the result: rows and files that were left out. The engine puts the notes about whole files on the first report only.
+ */
+export function cautions(reports, report, files) {
+  const list = [...reports[0].notes, ...report.notes].filter((n) => /could not be matched|was not used|read as blank/.test(n));
+  const names = comparedNames(report), sheets = names.filter((n) => !files.some((f) => f.name === n));
+  if (names.length === 2 && sheets.length) list.unshift(`Only one sheet of each file is compared. This report covers ${names[0]} and ${names[1]}. The other sheets were left out.`);
+  return [...new Set(list)];
+}
+
+/**
+ * state: 'none' (nothing was reconciled), 'clean', 'partial' (no differences, but something was left out),
+ * 'rows' (totals agree, rows do not) or 'off' (a check disagrees). limits: the list from cautions().
  * others: tables with problems that no failed check leads to, such as unmatched bank payouts.
  */
-export function verdict(report) {
+export function verdict(report, limits = []) {
   const tables = detailTables(report), checks = report.checks;
   if (!checks.length && !tables.some((t) => statusCol(t) >= 0)) return { state: 'none', failed: 0, checks: 0, rows: 0, total: 0, others: [] };
   const failed = checks.filter((c) => !c.ok);
@@ -46,7 +60,7 @@ export function verdict(report) {
   const rows = tables.reduce((n, t) => n + problemCount(t), 0);
   // Only a comparison lists every record once, so only there does "8 of 141" make sense.
   const total = isCompare(report) ? tables.reduce((n, t) => n + t.rows.length, 0) : 0;
-  return { state: failed.length ? 'off' : rows ? 'rows' : 'clean', failed: failed.length, checks: checks.length, rows, total, others };
+  return { state: failed.length ? 'off' : rows ? 'rows' : limits.length ? 'partial' : 'clean', failed: failed.length, checks: checks.length, rows, total, others };
 }
 
 /** For a comparison: which kinds of record add up to the difference. Null for other reports. */
@@ -85,7 +99,8 @@ export function named(text, sides) {
 /** Plainer names for the checks of a comparison. */
 export function checkName(report, name) {
   if (!isCompare(report)) return name;
-  if (/^Different .* values$/.test(name)) return 'Number of records';
+  // The engine counts each value once, so with repeated values this is not the number of rows.
+  if (/^Different .* values$/.test(name)) return name.replace(/^Different/, 'Number of different');
   const m = name.match(/^Total: (.*) and (.*)$/);
   return m && m[1] === m[2] ? `Total ${m[1]}` : name;
 }

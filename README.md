@@ -28,7 +28,9 @@ The browser sends the files straight to Cloudinary, using upload signatures from
 | Path | What it holds |
 |---|---|
 | `app/`, `components/` | Pages, API routes and interface |
-| `app/globals.css` | Colours, type and layout of the app |
+| `app/globals.css` | Colours, type and shared layout. The colours are the variables at the top |
+| `app/report.css`, `app/details.css` | The report page and its tables |
+| `components/findings.js` | Works out the result shown on the report page |
 | `lib/store.js` | Saving reports in Cloudinary and running the worker |
 | `engine/ingest.mjs` | Reading files, recognising Noon and books formats |
 | `engine/reports.mjs` | Totals and reconciliation rules |
