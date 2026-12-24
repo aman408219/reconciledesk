@@ -1,6 +1,8 @@
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/instrument-sans';
 import './globals.css';
+import './report.css';
+import './details.css';
 import Sidebar from '@/components/Sidebar';
 import { listReports } from '@/lib/store';
 

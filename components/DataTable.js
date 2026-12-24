@@ -5,9 +5,9 @@ import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 const PAGE = 25;
 const num = (s) => { const v = parseFloat(String(s).replaceAll(',', '')); return Number.isNaN(v) ? -Infinity : v; };
 
-export default function DataTable({ table }) {
+export default function DataTable({ table, status: first = '' }) {
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(first);
   const [sort, setSort] = useState(null);
   const [page, setPage] = useState(0);
   const sc = table.cols.findIndex((c) => c.kind === 'status');

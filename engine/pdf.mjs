@@ -165,11 +165,12 @@ export function findBrowser() {
 const FOOTER = '<div style="width:100%;padding-right:30pt;text-align:right;font-size:7pt;color:#666;font-family:Arial,Helvetica,sans-serif">Page <span class="pageNumber"></span></div>';
 
 // On Vercel there is no Chrome, so a small Chromium made for serverless functions is used.
-async function launchOptions(puppeteer) {
+// puppeteer.launch() adds its own default flags to these.
+async function launchOptions() {
   const args = ['--no-first-run', '--disable-extensions', '--disable-gpu', '--hide-scrollbars'];
   if (process.env.VERCEL && !process.env.CHROME_PATH) {
     const { default: chromium } = await import('@sparticuz/chromium');
-    return { executablePath: await chromium.executablePath(), headless: 'shell', args: puppeteer.defaultArgs({ args: [...chromium.args, ...args], headless: 'shell' }) };
+    return { executablePath: await chromium.executablePath(), headless: 'shell', args: [...chromium.args, ...args] };
   }
   if (process.getuid?.() === 0) args.push('--no-sandbox'); // Chrome refuses to start as root otherwise
   return { executablePath: findBrowser(), headless: true, args };
@@ -178,7 +179,7 @@ async function launchOptions(puppeteer) {
 export async function writePdf(reports, file) {
   const html = pageHtml(reports);
   const { default: puppeteer } = await import('puppeteer-core');
-  const options = await launchOptions(puppeteer);
+  const options = await launchOptions();
   let browser;
   try {
     browser = await puppeteer.launch({ ...options, timeout: 60000 });
