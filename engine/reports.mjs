@@ -1,23 +1,12 @@
 // Turns tables into report content: KPIs, charts, tables, notes.
-import { concat, cmp, dropDuplicates, groupSize, groupSum, nunique, outerJoin, sortBy, valueCounts } from './frame.mjs';
-import {
-  UserError, count, dayMon, fixed, fmtDay, int, maxOf, mean, minOf, money, monYear, num, parseDate, str, sum, valid,
-} from './util.mjs';
+import { groupSize, groupSum, nunique, outerJoin, sortBy, valueCounts } from './frame.mjs';
+import { noon } from './noon.mjs';
+import { cellText, col, table, topOther } from './parts.mjs';
+import { UserError, count, dayMon, fixed, int, maxOf, mean, minOf, money, monYear, num, str, sum, valid } from './util.mjs';
 
 const RATE = /rate|price|%|percent|\bavg|average|\bage\b|margin|weight|_side/i;
 const MONEY = ['net amount', 'total amount', 'grand total', 'net proceeds', 'net sales', 'amount', 'total', 'sales', 'revenue', 'value', 'net', 'balance', 'debit', 'credit', 'qty', 'quantity'];
 const GROUP = ['category', 'family', 'department', 'region', 'type', 'status', 'brand', 'customer', 'vendor', 'supplier', 'city', 'product', 'mode', 'name'];
-
-const col = (name, kind = 'text', w = 1) => ({ name, kind, w });
-const table = (title, cols, rows, note = '') => ({ title, cols, rows, note });
-const plus = (a) => a.reduce((s, v) => s + v, 0);
-
-/** Largest n slices plus Other. Pies cannot show negatives, so those are left out. */
-export function topOther(pairs, n = 5) {
-  const p = sortBy(pairs.filter(([, v]) => v > 0).map(([k, v]) => [String(k), Number(v)]), (a, b) => b[1] - a[1]);
-  if (p.length <= n + 1) return p;
-  return [...p.slice(0, n), ['Other', plus(p.slice(n).map((x) => x[1]))]];
-}
 
 function pick(names, words) {
   for (const w of words) {
@@ -35,8 +24,6 @@ function choices(df) {
   if (!groups.length) groups = df.names.filter((c) => df.kind(c) === 'text' && nunique(df.col(c)) > 1).slice(0, 1); // every row is different, so chart the largest items
   return { groups, vals };
 }
-
-const cellText = (v) => (!valid(v) ? '' : v instanceof Date ? fmtDay(v) : typeof v === 'number' ? num(v) : String(v));
 
 function duplicates(df) {
   const seen = new Set();
@@ -215,157 +202,19 @@ function compare(na, a, nb, b, opt, tol) {
   };
 }
 
-// ---------- Noon + books ----------
-const nice = (s) => (str(s).slice(0, 1).toUpperCase() + str(s).slice(1)).replaceAll('_', ' ');
-const base = (s) => (valid(s) ? str(s).trim() : '').replace(/-\d+[A-Z]?$/, '') || '(no SKU)';
-const time = (v) => (valid(v) && v !== '' ? (parseDate(v, false)?.getTime() ?? NaN) : NaN);
-
-/** files: { kind: [tables] } */
-function noon(files, tol) {
-  const checks = [], sides = [], charts = [], tables = [], notes = [], kpis = [];
-  const check = (name, la, a, lb, b, f = num, t = 0) => {
-    const ok = Math.abs(a - b) <= t + 1e-9;
-    sides.push({ name, la, a: f(a), lb, b: f(b), diff: f(a - b), ok });
-    checks.push([name, `${la}: ${f(a)}`, `${lb}: ${f(b)}`, f(a - b), ok ? 'Matched' : 'Difference']);
-  };
-  const get = (k) => (files[k]?.length ? concat(files[k]) : null);
-  const [stm, txn, led, inb, books, dlv] = ['statement', 'transactions', 'ledger', 'inbound', 'books', 'delivery'].map(get);
-  const inv = get('inventory');
-  const names = new Map();
-  for (const [d, c] of [[books, 'item'], [dlv, 'item'], [inv, 'title'], [led, 'title']]) {
-    if (!d || !d.has(c) || !d.has('sku')) continue;
-    d.col('sku').forEach((s, i) => {
-      const t = d.col(c)[i];
-      if (valid(s) && String(s).trim() && valid(t) && String(t).trim()) names.set(base(s), t);
-    });
-  }
-  const name = (k) => (names.has(k) ? str(names.get(k)) : '');
-  const src = txn ?? stm;
-  const S = src ? src.recs() : [];
-  let ref = [];
-  if (src) {
-    const fee = src.names.filter((c) => /Fee|Credits|Subsidies/.test(c));
-    const sales = S.filter((r) => r['Transaction Type'] !== 'payment'), paid = S.filter((r) => r['Transaction Type'] === 'payment');
-    const cur = S.length ? (S[0].Currency ?? '') : '';
-    const colSum = (rows, c) => sum(rows.map((r) => r[c]));
-    const netP = colSum(sales, 'Net Proceeds');
-    kpis.push([`Net proceeds (${cur})`, money(netP)], [`Noon fees (${cur})`, money(sum(fee.map((c) => colSum(sales, c))))], [`Paid to bank (${cur})`, money(-colSum(paid, 'Total'))]);
-    const f = new Map(fee.map((c) => [c.replace(' including VAT', '').replace('Fullfilment', 'Fulfilment'), -colSum(sales, c)]));
-    charts.push({ type: 'pie', title: `Net proceeds by product family (${cur})`, data: topOther(groupSum(sales.map((r) => r.Family), sales.map((r) => r['Net Proceeds'])).map(([a, b]) => [nice(a), b])) });
-    ref = groupSum(sales.map((r) => r['Reference Nr']), sales.map((r) => r.Total));
-    charts.push({ type: 'bar', title: `Statement total by week (${cur})`, data: ref.map(([r, v]) => [`${String(r).slice(-4, -2)}-${String(r).slice(-2)}`, v]) });
-    tables.push(table('Fees charged by Noon', [col('Fee', 'text', 3), col(`Amount (${cur})`, 'num'), col('Share of net proceeds', 'num')],
-      [...f].filter(([, v]) => Math.abs(v) > 0.004).map(([a, v]) => [a, money(v), netP ? `${fixed((100 * v) / netP, 2)}%` : '-'])));
-    const refTotals = new Map(ref);
-    if (txn && stm) {
-      const s2 = groupSum(stm.col('Reference Nr'), stm.col('Total'));
-      const m2 = new Map(s2);
-      check('Weekly statements vs transaction report', 'Statements', sum(s2.map((x) => x[1])), 'Transactions', sum(ref.map((x) => x[1])), money, tol);
-      const all = [...new Set([...refTotals.keys(), ...m2.keys()])].sort(cmp);
-      tables.push(table('Statement reconciliation', [col('Statement', 'text', 2), col('Statement file', 'num'), col('Transaction report', 'num'), col('Difference', 'num'), col('Status', 'status')],
-        all.map((r) => {
-          const x = m2.get(r) ?? 0, y = refTotals.get(r) ?? 0;
-          return [r, money(x), money(y), money(x - y), Math.abs(x - y) <= tol ? 'Matched' : 'Difference'];
-        })));
-    }
-    if (paid.length) {
-      const when = new Map(ref.map(([r]) => [r, time(sales.find((x) => x['Reference Nr'] === r)['Transaction Date'])]));
-      const open = new Map(ref), rows = [];
-      for (const p of sortBy(paid, (a, b) => (time(a['Transaction Date']) || 0) - (time(b['Transaction Date']) || 0))) {
-        const amt = -p.Total, day = time(p['Transaction Date']);
-        let m = null;
-        for (const [r, v] of open) if (Math.abs(v - amt) <= tol && when.get(r) <= day) { m = r; break; }
-        rows.push([p['Reference Nr'], money(amt), m ?? '-', m !== null ? money(open.get(m)) : '', m !== null ? money(amt - open.get(m)) : '', m !== null ? 'Matched' : 'No match']);
-        if (m !== null) open.delete(m);
-      }
-      for (const r of [...open.keys()].sort(cmp)) rows.push(['-', '', r, money(open.get(r)), '', 'Not matched to payout']);
-      tables.push(table('Bank payouts vs statements', [col('Payout', 'text', 1.8), col('Paid', 'num'), col('Statement', 'text', 1.9), col('Statement total', 'num'), col('Difference', 'num'), col('Status', 'status', 1.5)], rows,
-        'A payout with no match may include a balance from an earlier month or cover more than one statement.'));
-    }
-  }
-  const days = inv ? [...new Set(inv.col('close_date').map(time).filter(Number.isFinite))].sort((a, b) => a - b) : [];
-  if (inv && days.length) {
-    const I = inv.recs().map((r) => ({ ...r, d: time(r.close_date) }));
-    const first = days[0], last = days[days.length - 1];
-    const op = I.filter((r) => r.d === first), cl = I.filter((r) => r.d === last);
-    const dn = (t) => dayMon(new Date(t));
-    const by = (rows, c = 'qty') => groupSum(rows.map((r) => base(r.sku)), rows.map((r) => r[c]));
-    const qty = (rows, c = 'qty') => sum(rows.map((r) => r[c]));
-    kpis.push([`Noon stock on ${dn(last)}`, num(qty(cl))]);
-    charts.push({ type: 'pie', title: `Noon stock by condition, ${dn(last)} (units)`, data: topOther(groupSum(cl.map((r) => r.inventory_type), cl.map((r) => r.qty)).map(([a, b]) => [nice(a), b])) });
-    if (books) {
-      let total = books.attrs.total ?? null;
-      if (total === null && files.books[0].attrs.total != null) total = plus(files.books.map((b) => b.attrs.total || 0));
-      const bq = sum(books.col('qty'));
-      if (total !== null) check('Books stock lines vs their grand total', 'Lines', bq, 'Grand total', total);
-      check(`Opening stock, ${dn(first)}`, 'Books', bq, 'Noon', qty(op));
-      const J = outerJoin(groupSum(books.col('sku').map(base), books.col('qty')), by(op));
-      const j = J.keys.map((k) => { const a = J.get(k, 0) ?? 0, b = J.get(k, 1) ?? 0; return { k, a, b, d: a - b }; }).filter((r) => r.a !== 0 || r.b !== 0);
-      const stat = (r) => (r.d === 0 ? 'Matched' : r.a === 0 ? 'Only in Noon' : r.b === 0 ? 'Only in books' : 'Quantity differs');
-      const real = j.filter((r) => r.k !== '(no SKU)').map(stat);
-      kpis.push(['SKUs with stock difference', `${real.filter((s) => s !== 'Matched').length} of ${real.length}`]);
-      charts.push({ type: 'pie', title: 'Opening stock by SKU: books vs Noon', data: valueCounts(real).map(([a, b]) => [a, b]) });
-      tables.push(table('Opening stock differences by SKU', [col('SKU', 'text', 1.2), col('Product', 'text', 3.6), col('Books', 'num', 0.7), col('Noon', 'num', 0.7), col('Diff.', 'num', 0.7), col('Status', 'status', 1.4)],
-        sortBy(j.filter((r) => r.d !== 0), (p, q) => Math.abs(q.d) - Math.abs(p.d)).map((r) => [r.k, name(r.k), num(r.a), num(r.b), num(r.d), stat(r)]),
-        'SKU endings such as -1 and -1A are ignored when matching. Units that Noon holds without a SKU are shown as (no SKU).'));
-    }
-    if (led && days.length > 1) {
-      const L = led.recs();
-      check('Opening stock + movements vs closing stock', 'Expected', qty(op) + qty(L, 'quantity'), 'Noon closing', qty(cl));
-      const J = outerJoin(by(op), by(L, 'quantity'), by(cl));
-      const j = J.keys.map((k) => { const o = J.get(k, 0) ?? 0, m = J.get(k, 1) ?? 0, c = J.get(k, 2) ?? 0; return { k, o, m, c, d: o + m - c }; });
-      const sizes = new Map(groupSize(L.map((r) => r.transaction_type)));
-      tables.push(table('Stock movements in Noon', [col('Movement', 'text', 3), col('Lines', 'num'), col('Units', 'num')],
-        groupSum(L.map((r) => r.transaction_type), L.map((r) => r.quantity)).map(([k, v]) => [k, num(sizes.get(k)), num(v)])));
-      tables.push(table('Unexplained stock movement by SKU', [col('SKU', 'text', 1.3), col('Product', 'text', 3.4), col('Opening', 'num', 0.8), col('Moved', 'num', 0.8), col('Closing', 'num', 0.8), col('Unexpl.', 'num', 0.8)],
-        sortBy(j.filter((r) => r.d !== 0), (p, q) => Math.abs(q.d) - Math.abs(p.d)).map((r) => [r.k, name(r.k), num(r.o), num(r.m), num(r.c), num(r.d)]),
-        'Positive: units missing from Noon closing stock. Negative: more units than expected. Pluses and minuses partly cancel in the total.'));
-    }
-  }
-  if (dlv && inb) {
-    check('Deliveries vs received by Noon', 'Books', sum(dlv.col('qty')), 'Noon', sum(inb.col('received_qty')));
-    const qc = sum(inb.col('qc_failed_qty'));
-    if (qc) notes.push(`Noon marked ${num(qc)} received units as failed quality check.`);
-    const J = outerJoin(groupSum(dlv.col('sku').map(base), dlv.col('qty')), groupSum(inb.col('sku').map(base), inb.col('received_qty')));
-    const x = J.keys.map((k) => ({ k, a: J.get(k, 0) ?? 0, b: J.get(k, 1) ?? 0 })).filter((r) => r.a !== r.b);
-    if (x.length) {
-      tables.push(table('Delivery differences by SKU', [col('SKU', 'text', 1.2), col('Product', 'text', 3.6), col('Books', 'num', 0.8), col('Received', 'num', 0.9), col('Diff.', 'num', 0.8)],
-        x.map((r) => [r.k, name(r.k), num(r.a), num(r.b), num(r.a - r.b)]), 'Units that Noon received without a readable SKU are shown as (no SKU).'));
-    }
-  }
-  if (led && src) {
-    const sh = dropDuplicates(led.recs().filter((r) => r.transaction_type === 'Customer Shipment'), 'item_nr');
-    const so = dropDuplicates(S.filter((r) => r['Transaction Type'] === 'order'), 'Item Nr');
-    const billed = new Set(so.map((r) => r['Item Nr'])), shipped = new Set(sh.map((r) => r.item_nr));
-    const ns = sh.filter((r) => !billed.has(r.item_nr)), nb = so.filter((r) => !shipped.has(r['Item Nr']));
-    check('Items shipped vs items billed', 'Shipped', sh.length, 'Billed', so.length);
-    kpis.push(['Shipped, no sale line', `${ns.length}`]);
-    const rows = [...ns.map((r) => [cellText(r.item_nr), cellText(r.posted_date), cellText(r.title), 'Shipped, not billed']),
-      ...nb.map((r) => [cellText(r['Item Nr']), cellText(r['Order Date']), cellText(r.Title), 'Billed, no shipment'])];
-    if (rows.length) {
-      tables.push(table('Shipments and sales that do not match', [col('Item number', 'text', 1.7), col('Date', 'text', 1), col('Product', 'text', 3.4), col('Status', 'status', 1.5)], rows,
-        'Some of these can be timing: an item shipped near month end may be billed in the next month, and one billed early may have shipped the month before.'));
-    }
-  }
-  if (checks.length) {
-    tables.unshift(table('Reconciliation checks', [col('Check', 'text', 2.6), col('Side A', 'text', 1.9), col('Side B', 'text', 1.9), col('Difference', 'num', 1.1), col('Status', 'status', 1.2)], checks));
-    notes.push(`Money differences up to ${money(tol)} count as matched. Stock is compared exactly.`);
-  }
-  return { title: 'Noon reconciliation report', subtitle: 'Books vs Noon', kpis: kpis.slice(0, 6), charts, tables, notes, controls: null, checks: sides };
-}
-
-/** items: [{ name, kind, special, tabs: [[label, table, totals]], warn }] */
-export function build(items, mode, opt, tol) {
+/** items: [{ name, parts: [[kind, table]], tabs: [[label, table, totals]], unread: [sheet], warn }] */
+export function build(items, mode, opt, tol, learned) {
   const warn = items.flatMap((i) => i.warn.map((w) => `${i.name}: ${w}`));
   const kinds = {};
-  for (const i of items) if (i.kind) (kinds[i.kind] ??= []).push(i.special);
-  const pairs = [['statement', 'transactions'], ['books', 'inventory'], ['ledger', 'inventory'], ['delivery', 'inbound'], ['ledger', 'transactions'], ['ledger', 'statement']];
+  for (const i of items) for (const [kind, t] of i.parts) (kinds[kind] ??= []).push(t);
+  const pairs = [['statement', 'transactions'], ['books', 'inventory'], ['ledger', 'inventory'], ['delivery', 'inbound'], ['ledger', 'transactions'], ['ledger', 'statement'],
+    ['purchase', 'transactions'], ['purchase', 'statement'], ['account', 'transactions'], ['account', 'statement']];
   const canNoon = pairs.some((p) => p.every((k) => kinds[k]));
   const tabs = items.flatMap((i) => i.tabs);
   let out;
   if ((mode === 'auto' || mode === 'noon') && canNoon) {
-    const rep = noon(kinds, tol);
-    rep.notes.push(...items.filter((i) => !i.kind).map((i) => `${i.name} was not recognised as a Noon or books file and was not used.`));
+    const rep = noon(kinds, tol, opt, learned);
+    rep.notes.push(...items.flatMap((i) => (i.parts.length ? i.unread.map((s) => `Sheet ${s} of ${i.name}`) : [i.name])).map((n) => `${n} was not recognised as a Noon or books file and was not used.`));
     out = [rep];
   } else if (mode === 'noon') {
     throw new UserError('These files do not include two Noon or books files that can be compared.');

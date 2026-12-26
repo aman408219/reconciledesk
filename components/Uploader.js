@@ -1,17 +1,29 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChartNoAxesColumn, Check, FileCheck2, FileDown, GitCompareArrows, ListChecks, Store, Upload, WandSparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChartNoAxesColumn, Check, GitCompareArrows, LoaderCircle, Store, Upload, WandSparkles, X } from 'lucide-react';
+import { ReportBody } from './Skeleton';
+import Stepper from './Stepper';
 import Working from './Working';
 
-const OK = /\.(xlsx|xlsm|xls|csv|tsv|txt)$/i;
+const OK = /\.(xlsx|xlsm|xls|csv|tsv|txt|pdf)$/i;
 const MAX_FILES = 20, MAX_BYTES = 50 * 1024 * 1024;
 const MODES = [
-  ['auto', WandSparkles, 'Automatic', 'Picks the right report for your files'],
-  ['summary', ChartNoAxesColumn, 'Summary', 'Totals, charts and top records for each file'],
-  ['compare', GitCompareArrows, 'Compare two files', 'Matches orders or invoices and finds differences'],
-  ['noon', Store, 'Noon and books', 'Checks stock, statements, payouts and shipments'],
+  ['auto', WandSparkles, 'Automatic', 'Not sure? Choose this. The app looks at your files and picks the right report.'],
+  ['noon', Store, 'Noon and books', 'Shows your profit, and checks payouts, costs, stock and returns.'],
+  ['compare', GitCompareArrows, 'Compare two files', 'Shows which orders or invoices are missing or have another amount.'],
+  ['summary', ChartNoAxesColumn, 'Summary', 'Shows the totals and the top records of each file.'],
 ];
+const STEPS = ['Add files', 'Choose report', 'Get result'];
+// What a person can learn from a Noon month, and the files that answer it.
+const GUIDE = [
+  ['Sales and fees', 'Noon transaction report and weekly statements'],
+  ['Profit', 'Your purchase report, or your stock list with its value'],
+  ['Stock', 'Noon inventory for the first and the last day, and stock movements'],
+  ['Deliveries', 'Noon received stock and your purchase report'],
+  ['What Noon owes you', 'The Noon account from your books'],
+];
+const NOON = ['Noon transactions', 'Noon weekly statement', 'Noon inventory', 'Noon stock movements', 'Noon received stock', 'Purchase report', 'Noon account in the books'].map((n) => `${n}.xlsx`);
 const ASK = 'If this keeps happening, tell the person who set up the app.';
 const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const count = (n) => `${n} ${n === 1 ? 'file' : 'files'}`;
@@ -47,11 +59,13 @@ function send(url, fields, file, signal, onSent) {
   });
 }
 
-export default function Uploader() {
+export default function Uploader({ ai }) {
   const [files, setFiles] = useState([]);
   const [mode, setMode] = useState('auto');
   const [tol, setTol] = useState('1');
+  const [check, setCheck] = useState(ai);
   const [over, setOver] = useState(false);
+  const [page, setPage] = useState(0); // of the form: 0 the files, 1 the report
   const [step, setStep] = useState(0); // 0 filling in the form, 1 uploading, 2 making the report
   const [sent, setSent] = useState([]); // for each file: the part sent, from 0 to 1, then 'done'
   const [error, setError] = useState({}); // { at: 'files', 'tol' or 'go', text }
@@ -70,7 +84,7 @@ export default function Uploader() {
     }
     const say = (names, why) => names.length > 0 && `Not added: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}. ${why}`;
     const text = [
-      say(wrong, 'Only Excel and CSV files can be read.'), say(twice, 'Already in the list.'),
+      say(wrong, 'Only Excel, CSV and PDF files can be read.'), say(twice, 'Already in the list.'),
       say(many, `The limit is ${MAX_FILES} files.`), say(large, 'The limit is 50 MB in total.'),
     ].filter(Boolean).join(' ');
     setFiles(next);
@@ -82,10 +96,10 @@ export default function Uploader() {
     addButton.current.focus();
   }
 
-  async function samples() {
+  async function samples(folder, names) {
     try {
-      add(await Promise.all(['Sample sales.xlsx', 'Sample bank receipts.csv'].map(async (n) => {
-        const res = await fetch(`/samples/${encodeURIComponent(n)}`);
+      add(await Promise.all(names.map(async (n) => {
+        const res = await fetch(`/samples/${folder}${encodeURIComponent(n)}`);
         if (!res.ok) throw new Error();
         return new File([await res.blob()], n);
       })));
@@ -100,7 +114,7 @@ export default function Uploader() {
     const on = {
       dragover: (e) => { if (holdsFiles(e)) setOver(true); },
       dragleave: (e) => { if (!e.relatedTarget) setOver(false); },
-      drop: (e) => { setOver(false); if (holdsFiles(e)) add(e.dataTransfer.files); },
+      drop: (e) => { setOver(false); if (holdsFiles(e)) { setPage(0); add(e.dataTransfer.files); } },
     };
     for (const [k, f] of Object.entries(on)) window.addEventListener(k, f);
     return () => { for (const [k, f] of Object.entries(on)) window.removeEventListener(k, f); };
@@ -113,6 +127,10 @@ export default function Uploader() {
   }, [step, error]);
 
   const waiting = step > 0;
+  function go(to) {
+    setPage(to); setError({}); window.scrollTo(0, 0);
+    title.current.focus({ preventScroll: true });
+  }
   useEffect(() => {
     if (!waiting) return;
     const warn = (e) => e.preventDefault();
@@ -121,18 +139,25 @@ export default function Uploader() {
   }, [waiting]);
   useEffect(() => () => work.current?.abort(), []);
 
-  function problem() {
+  const pdf = files.some((f) => /\.pdf$/i.test(f.name));
+  function fileProblem() {
     if (!files.length) return { at: 'files', text: 'Add at least one Excel or CSV file first.' };
+    if (files.every((f) => /\.pdf$/i.test(f.name))) return { at: 'files', text: 'Add at least one Excel or CSV file with the PDF reference.' };
+    if (pdf && !ai) return { at: 'files', text: 'PDF files need AI review, and it is not set up in this app. Remove the PDF files to continue.' };
+  }
+  function problem() {
     if (mode === 'compare' && files.length !== 2) {
-      return { at: 'files', text: `Compare two files needs exactly two files, and there ${files.length === 1 ? 'is 1. Add one more' : `are ${files.length}. Remove ${files.length - 2}`}, or choose another report type.` };
+      return { at: 'type', text: `Compare two files needs exactly two files, and there ${files.length === 1 ? 'is 1. Go back and add one more' : `are ${files.length}. Go back and remove ${files.length - 2}`}, or choose another report.` };
     }
     if (mode !== 'summary' && !tolOk) return { at: 'tol', text: 'Enter a number, 0 or more, such as 1 or 0.50.' };
+    if (pdf && (!check || mode === 'summary')) return { at: 'type', text: mode === 'summary' ? 'A summary cannot use PDF files. Choose another report, or go back and remove the PDF files.' : 'PDF files need AI review. Turn it on, or go back and remove the PDF files.' };
   }
 
   async function create(e) {
     e.preventDefault();
-    const p = problem();
+    const p = fileProblem() ?? (page > 0 ? problem() : undefined);
     if (p) return setError({ ...p, focus: true });
+    if (!page) return go(1);
     const { signal } = (work.current = new AbortController());
     let uploaded = false;
     setError({}); setSent(files.map(() => 0)); setStep(1); window.scrollTo(0, 0);
@@ -144,7 +169,7 @@ export default function Uploader() {
       await Promise.all(files.map((f, i) => send(sign.url, { ...sign.uploads[i], api_key: sign.api_key }, f, signal, (v) => mark(i, v)).then(() => mark(i, 'done'))));
       if (signal.aborted) return;
       uploaded = true; setStep(2);
-      const data = await post('/api/reports', { id: sign.id, names: files.map((f) => f.name), mode, tolerance: mode === 'summary' ? '1' : tol.trim() }, 'The report could not be made. Your files are still here, so you can try again.');
+      const data = await post('/api/reports', { id: sign.id, names: files.map((f) => f.name), mode, tolerance: mode === 'summary' ? '1' : tol.trim(), ai: check && mode !== 'summary' }, 'The report could not be made. Your files are still here, so you can try again.');
       if (signal.aborted) return;
       router.push(`/reports/${data.id}`); router.refresh();
     } catch (err) {
@@ -158,21 +183,23 @@ export default function Uploader() {
   }
 
   const note = (at) => error.at === at && <p className="error" id={`error-${at}`} tabIndex={-1} role={error.focus ? undefined : 'alert'}>{error.text}</p>;
-  const limits = `Up to ${MAX_FILES} files, 50 MB in total`;
-  const status = [files.length && !error.at ? `${count(files.length)} added` : '', `Step 1 of 2: uploading ${count(files.length)}`, 'Step 2 of 2: reading files and making the report. This usually takes 10 to 70 seconds.'][step];
+  const time = check && mode !== 'summary' ? '1 to 3 minutes' : '10 to 70 seconds';
+  const status = [files.length && !error.at ? `${count(files.length)} added` : '', `Uploading ${count(files.length)}`, 'Files uploaded. Making the report. This usually takes ' + time + '.'][step];
+  const lead = waiting ? 'It opens here as soon as it is ready.' : page ? 'If you are not sure, keep Automatic.' : 'Add the files you want to check. The app reads them for you.';
+  const [, , chosen] = MODES.find(([v]) => v === mode);
   return (
     <>
-      <header className="top"><div>
-        <h1 ref={title} tabIndex={-1}>{waiting ? 'Creating your report' : 'New report'}</h1>
-        <p className="lead">{waiting ? 'It opens here as soon as it is ready.' : 'Add one file for a summary, or two to compare them. Noon and books files can be checked together.'}</p>
-      </div></header>
+      <header className="top wizard-top">
+        <div><h1 ref={title} tabIndex={-1}>{waiting ? 'Creating your report' : page ? 'Choose your report' : 'New report'}</h1><p className="lead">{lead}</p></div>
+        <Stepper steps={STEPS} at={waiting ? 2 : page} onGo={waiting ? undefined : go} />
+      </header>
       <div className="page">
         <p className="sr" role="status">{status}</p>
-        {waiting ? <Wait files={files} sent={sent} step={step} /> : (
-          <form className="create" onSubmit={create} noValidate>
-            <div>
+        {waiting ? <Wait files={files} sent={sent} step={step} time={time} /> : (
+          <form onSubmit={create} noValidate>
+            {!page ? <div className="create">
               <section className="panel" aria-labelledby="files-title">
-                <header><h2 id="files-title">Files</h2><p>{limits}</p></header>
+                <header><h2 id="files-title">{files.length ? `${count(files.length)} added` : 'Your files'}</h2><p>{files.length ? `${size(total(files))} of 50 MB` : `Up to ${MAX_FILES} files, 50 MB in total`}</p></header>
                 {files.length > 0 && (
                   <ol className="file-list">{files.map((f) => (
                     <li key={f.name + f.size}><span className="ext">{ext(f.name)}</span><span className="file-name" dir="auto">{f.name}</span><small>{size(f.size)}</small>
@@ -180,56 +207,56 @@ export default function Uploader() {
                   ))}</ol>
                 )}
                 <div className={`drop${files.length ? '' : ' no-files'}${over ? ' over' : ''}`}>
-                  <input ref={input} type="file" multiple hidden accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt" onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+                  <input ref={input} type="file" multiple hidden accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.pdf" onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
                   <div className="invite">
-                    {!files.length && <><span className="tile"><Upload size={20} /></span><h3><span className="mouse">Drag and drop your files here</span><span className="touch">Add your files</span></h3><p>Excel or CSV</p></>}
-                    <div className="pick">
-                      <button ref={addButton} type="button" className={files.length ? 'btn quiet small' : 'btn quiet'} onClick={() => input.current.click()}>{files.length ? 'Add files' : 'Choose files'}</button>
-                      {!files.length && <button type="button" className="link" onClick={samples}>Try it with sample files</button>}
-                    </div>
-                    {files.length > 0 && <span className="mouse">or drop more here</span>}
+                    {!files.length && <><span className="tile"><Upload size={20} /></span><h3><span className="mouse">Drag and drop your files here</span><span className="touch">Add your files</span></h3><p>Excel or CSV{ai && ', and PDF as a reference'}</p></>}
+                    <div className="pick"><button ref={addButton} type="button" className={files.length ? 'btn quiet small' : 'btn'} onClick={() => input.current.click()}>{files.length ? 'Add more files' : 'Choose files'}</button></div>
+                    {files.length > 0 && <span className="mouse">or drop them here</span>}
                   </div>
                 </div>
                 {note('files')}
+                {!files.length && <p className="samples">No files at hand? Try <button type="button" className="link" onClick={() => samples('noon/', NOON)}>a sample month of Noon files</button> or <button type="button" className="link" onClick={() => samples('', ['Sample sales.xlsx', 'Sample bank receipts.csv'])}>two sample files to compare</button></p>}
+                {files.length > 0 && <div className="onward"><button className="btn main">Continue<ArrowRight size={16} /></button></div>}
               </section>
+              <aside className="panel guide" aria-labelledby="guide-title">
+                <header><h2 id="guide-title">Which files do I need?</h2></header>
+                <p>For Noon, add what you have. Each file lets the app check one thing more.</p>
+                <dl>{GUIDE.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+                <p>To compare two lists, such as sales and bank receipts, add just those two files.</p>
+              </aside>
+            </div> : <div className="create">
               <section className="panel" aria-labelledby="type-title">
-                <header><h2 id="type-title">Report type</h2></header>
+                <header><h2 id="type-title">What do you want to know?</h2></header>
                 <fieldset className="modes" aria-labelledby="type-title">{MODES.map(([v, Icon, t, d]) => (
                   <label key={v}><span className="tile"><Icon size={18} /></span><b>{t}</b><span className="about-mode">{d}</span><input type="radio" name="mode" value={v} checked={mode === v} onChange={() => { setMode(v); setError({}); }} /></label>
                 ))}</fieldset>
+                {note('type')}
               </section>
-            </div>
-            <aside aria-label="Summary of your report">
-              <section className="panel review">
-                <header><h2>Your report</h2></header>
+              <aside className="panel review" aria-labelledby="yours-title">
+                <header><h2 id="yours-title">Your report</h2></header>
                 <dl>
-                  <div><dt>Files</dt><dd>{files.length ? files.length : 'None yet'}</dd></div>
-                  {files.length > 0 && <div><dt>Total size</dt><dd>{size(total(files))}</dd></div>}
-                  <div><dt>Type</dt><dd>{MODES.find(([v]) => v === mode)[2]}</dd></div>
+                  <div><dt>Files</dt><dd>{count(files.length)}, {size(total(files))}</dd></div>
+                  <div><dt>Report</dt><dd>{chosen}</dd></div>
                 </dl>
                 {mode !== 'summary' && (
                   <div className="field">
-                    <label htmlFor="tol">Ignore differences up to</label>
+                    <label htmlFor="tol">Ignore small differences up to</label>
                     <input id="tol" type="text" inputMode="decimal" autoComplete="off" value={tol} aria-invalid={error.at === 'tol'} aria-describedby={error.at === 'tol' ? 'error-tol tol-help' : 'tol-help'} onChange={(e) => { setTol(e.target.value); setError({}); }} />
                     {note('tol')}
                     <p className="muted" id="tol-help">With 1, amounts of 100.00 and 100.80 count as matched. Use 0 for an exact match.</p>
                   </div>
                 )}
+                {ai && mode !== 'summary' && (
+                  <label className="field ai-pick"><input type="checkbox" checked={check} onChange={(e) => { setCheck(e.target.checked); setError({}); }} /><span><b>AI review</b><span className="muted">Claude explains the differences. Column names, some rows, PDF files and the results are sent to Anthropic.</span></span></label>
+                )}
                 <div className="send">
                   {note('go')}
                   <button className="btn main">Create report</button>
-                  <p className="muted">Usually ready in 10 to 70 seconds</p>
+                  <button type="button" className="btn quiet" onClick={() => go(0)}><ArrowLeft size={16} />Back to files</button>
+                  <p className="muted">Usually ready in {time}</p>
                 </div>
-              </section>
-              <section className="panel includes">
-                <header><h2>What you get</h2></header>
-                <ul>
-                  <li><FileCheck2 size={18} />A clear answer: what matches, what does not, and by how much</li>
-                  <li><ListChecks size={18} />Every row behind a difference, ready to search and sort</li>
-                  <li><FileDown size={18} />PDF and Excel versions to download and share</li>
-                </ul>
-              </section>
-            </aside>
+              </aside>
+            </div>}
           </form>
         )}
       </div>
@@ -237,12 +264,12 @@ export default function Uploader() {
   );
 }
 
-function Wait({ files, sent, step }) {
+function Wait({ files, sent, step, time }) {
   const uploaded = step === 2;
-  return (
+  return (<>
     <ol className="panel steps">
       <li className={uploaded ? 'done' : 'now'}>
-        <span className="mark">{uploaded ? <Check size={15} strokeWidth={3} /> : 1}</span>
+        <span className="mark">{uploaded ? <Check size={15} strokeWidth={3} /> : <LoaderCircle size={16} className="spin" />}</span>
         <div>
           <b>{uploaded ? `${count(files.length)} uploaded` : `Uploading ${count(files.length)}`}</b>
           <ul className="file-list">{files.map((f, i) => {
@@ -257,12 +284,13 @@ function Wait({ files, sent, step }) {
         </div>
       </li>
       <li className={uploaded ? 'now' : ''}>
-        <span className="mark">2</span>
+        <span className="mark">{uploaded && <LoaderCircle size={16} className="spin" />}</span>
         <div>{uploaded
-          ? <Working title="Reading files and making the report" hint="Usually 10 to 70 seconds. Keep this page open." />
+          ? <Working title="Reading files and making the report" hint={`Usually ${time}. Keep this page open.`} />
           : <b className="later">Reading files and making the report</b>}
         </div>
       </li>
     </ol>
-  );
+    <div className="coming"><ReportBody /></div>
+  </>);
 }

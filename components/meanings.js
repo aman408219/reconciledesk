@@ -1,0 +1,30 @@
+// What each status in the tables means, in plain words.
+const MEANS = {
+  Difference: 'The two sides do not show the same number.',
+  'Amount differs': 'Both sides have it, but with different amounts.',
+  'Quantity differs': 'Your books and Noon show a different number of units.',
+  'Only in transactions': 'It is in Noon’s transaction report, but not in the weekly statements.',
+  'Only in statement': 'It is in the weekly statements, but not in Noon’s transaction report.',
+  'Only in books': 'Your books have this product in stock. Noon does not.',
+  'Only in Noon': 'Noon has this product in stock. Your books do not.',
+  'No match': 'No statement in these files has this amount. The payout can be for an earlier period, or for several statements together.',
+  'Not matched to payout': 'No payout in these files has this amount.',
+  'Paid more than was open': 'Noon paid more than its earlier statements add up to.',
+  'Missing in books': 'Noon has it, but your books do not.',
+  'Not in Noon files': 'Your books have it, but Noon’s files do not.',
+  'Compensation to check': 'Noon paid something for the lost units, but less than they cost you, or their cost is not known.',
+  'No compensation found': 'Units are still missing, and these files show no payment from Noon for them.',
+  'Shipped, not billed': 'The item left the warehouse, but Noon’s files show no sale for it. It can be in the next statement.',
+  'Billed, no shipment': 'Noon billed the item, but its stock movements show no shipment.',
+  'Returned, not refunded': 'The item came back, but these files show no refund for it.',
+  'Refunded, not returned': 'The customer got the money back, but Noon shows no unit back in stock. It can still be on its way.',
+  'No SKU': 'The file has no SKU for these sales, so the app cannot tell which product was sold.',
+  'No cost found': 'Your files have no cost for this SKU.',
+  'Similar SKU only': 'Your books have this code only with another ending. Confirm that it is the same product before its cost is used.',
+  'Different product': 'Your books use this SKU for a product with another storage size.',
+  'Two costs for one SKU': 'Your books have this SKU at two different costs, so the app cannot tell which one is right.',
+  'Only in first file': 'The other file does not have this record.',
+  'Only in second file': 'The other file does not have this record.',
+};
+
+export const meaning = (status) => MEANS[status] ?? '';

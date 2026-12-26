@@ -100,3 +100,10 @@ export function dropDuplicates(rows, key) {
   const seen = new Set();
   return rows.filter((r) => (seen.has(r[key]) ? false : (seen.add(r[key]), true)));
 }
+
+/** Rows in groups, in the order the keys first appear. */
+export function groupBy(rows, key) {
+  const g = new Map();
+  for (const r of rows) { const k = key(r); if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
+  return g;
+}

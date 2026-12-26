@@ -92,8 +92,8 @@ function reportHtml(r) {
   if (r.notes.length) tables.push({ title: 'Notes', note: '', cols: [{ name: 'Note', kind: 'text', w: 1 }], rows: r.notes.map((n) => [n]) });
   return `<section class="rep">
 <div class="banner"><h1>${esc(r.title)}</h1><div class="sub">${esc(r.subtitle)}</div><div class="when">${esc(r.created)}</div></div>
-<div class="kpis">${r.kpis.slice(0, 6).map(([k, v]) => `<div class="kpi"><span>${esc(cut(k, 42))}</span><b>${esc(v)}</b></div>`).join('')}</div>
-<div class="charts">${r.charts.map((c) => `<div class="chart"><h3>${esc(c.title)}</h3>${c.type === 'pie' ? pie(c.data) : bars(c.data)}</div>`).join('')}</div>
+<div class="kpis">${r.kpis.slice(0, 12).map(([k, v]) => `<div class="kpi"><span>${esc(cut(k, 42))}</span><b>${esc(v)}</b></div>`).join('')}</div>
+${r.charts.length ? `<div class="charts">${r.charts.map((c) => `<div class="chart"><h3>${esc(c.title)}</h3>${c.type === 'pie' ? pie(c.data) : bars(c.data)}</div>`).join('')}</div>` : ''}
 ${tables.map(tableHtml).join('\n')}
 </section>`;
 }

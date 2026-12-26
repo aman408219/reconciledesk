@@ -16,6 +16,7 @@ export default function Charts({ report, sides, onOpen }) {
   const compared = report.controls?.kind === 'compare';
   const charts = report.charts.filter((c) => {
     if (compared && c.title === 'Total by file') return false; // two almost equal bars hide the difference
+    if (report.flow && c.type === 'pie' && c.data.length < 2) return false; // one bar of 100% says nothing
     return !(isStatus(c) && c.data.length < 2); // one status only: the result already says so
   });
   if (!charts.length) return null;
@@ -90,7 +91,7 @@ function scale(values) {
 }
 
 // Each column is a radio button, so arrow keys, touch and screen readers can all read its exact value.
-function Columns({ title, data }) {
+export function Columns({ title, data }) {
   const name = useId();
   const [on, setOn] = useState(null);
   const values = data.map(([, v]) => v), whole = values.every(Number.isInteger);
@@ -105,7 +106,7 @@ function Columns({ title, data }) {
         <div className={on === null ? 'columns' : 'columns picked'} role="radiogroup" aria-label={title} onMouseLeave={() => setOn(null)}>
           {data.map(([k, v], i) => (
             <div key={i} className={on === i ? 'column on' : 'column'} onMouseEnter={() => setOn(i)}>
-              <div className="bar" style={{ bottom: `${at(Math.min(v, 0))}%`, height: `${at(Math.abs(v)) - at(0)}%` }} />
+              <div className={v < 0 ? 'bar loss' : 'bar'} style={{ bottom: `${at(Math.min(v, 0))}%`, height: `${at(Math.abs(v)) - at(0)}%` }} />
               {data.length <= 7 && <b style={{ bottom: `${at(Math.max(v, 0))}%` }} aria-hidden="true">{short(v)}</b>}
               {i % every === 0 && <span aria-hidden="true">{k}</span>}
               <input type="radio" name={name} aria-label={`${k}: ${amount(v, whole)}`} onFocus={() => setOn(i)} onBlur={() => setOn(null)} />

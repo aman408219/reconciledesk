@@ -5,8 +5,8 @@ export const toNum = (s) => Number(String(s ?? '').replaceAll(',', '')) || 0;
 export const isOk = (status) => status === 'Matched';
 export const statusCol = (table) => table.cols.findIndex((c) => c.kind === 'status');
 
-// These two have no status column: every row in them is a difference.
-const ALL_ROWS_DIFFER = ['Unexplained stock movement by SKU', 'Delivery differences by SKU'];
+// These have no status column: every row in them is a difference.
+const ALL_ROWS_DIFFER = ['Unexplained stock movement by SKU', 'Delivery differences by SKU', 'Stock differences by date and SKU', 'Stock used vs units sold by SKU'];
 
 // The checks are drawn on the overview, so their table is not repeated under Details.
 export const detailTables = (report) => report.tables.filter((t) => t.title !== 'Reconciliation checks');
@@ -25,6 +25,9 @@ const TABLE_FOR = [
   [/^Opening stock \+/, 'Unexplained stock movement by SKU'],
   [/^Deliveries vs/, 'Delivery differences by SKU'],
   [/^Items shipped/, 'Shipments and sales that do not match'],
+  [/^Items returned/, 'Returns and refunds that do not match'],
+  [/^Closing receivable/, 'Receivable entries: books vs Noon'],
+  [/^Stock used/, 'Stock used vs units sold by SKU'],
 ];
 
 /** The place in detailTables() of the rows behind a check, or -1 when the report has none. */
@@ -40,7 +43,7 @@ export const comparedNames = (report) => (isCompare(report) ? report.subtitle.sp
  * What limits the result: rows and files that were left out. The engine puts the notes about whole files on the first report only.
  */
 export function cautions(reports, report, files) {
-  const list = [...reports[0].notes, ...report.notes].filter((n) => /could not be matched|was not used|read as blank/.test(n));
+  const list = [...reports[0].notes, ...report.notes].filter((n) => /could not be matched|was not used|read as blank|(is|are) not a number|have no date|^Check the cost method|check which one is right|more than one currency|^The stock figures are for|^Stock could not be compared|rounding can explain it/.test(n));
   const names = comparedNames(report), sheets = names.filter((n) => !files.some((f) => f.name === n));
   if (names.length === 2 && sheets.length) list.unshift(`Only one sheet of each file is compared. This report covers ${names[0]} and ${names[1]}. The other sheets were left out.`);
   return [...new Set(list)];

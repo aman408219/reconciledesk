@@ -38,7 +38,7 @@ export function fixed(v, d) {
     s = ((n % 2 === 0 ? n : n + 1) / 10 ** d).toFixed(d);
   }
   const [i, f] = s.split('.');
-  return (v < 0 ? '-' : '') + group(i) + (f ? '.' + f : '');
+  return (v < 0 && /[1-9]/.test(s) ? '-' : '') + group(i) + (f ? '.' + f : '');
 }
 export const money = (v) => fixed(v, 2);
 export const num = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? fixed(v, 0) : fixed(v, 2));
@@ -55,7 +55,9 @@ export function toNumber(v) {
   if (v instanceof Date) return null;
   let s = String(v).trim();
   const neg = s.startsWith('(') && s.endsWith(')');
-  s = s.replace(/^[()]+|[()]+$/g, '').replace(CUR, '').replaceAll(',', '').trim();
+  s = s.replace(/^[()]+|[()]+$/g, '').replace(CUR, '').trim();
+  // "1.234,50" and "12,5": a comma with one or two digits after it is a decimal comma. Thousands always have three.
+  s = /^[+-]?(\d{1,3}(\.\d{3})+|\d+),\d{1,2}$/.test(s) ? s.replaceAll('.', '').replace(',', '.') : s.replaceAll(',', '');
   if (!PLAIN.test(s)) return null;
   const n = Number(s);
   if (!Number.isFinite(n)) return null;

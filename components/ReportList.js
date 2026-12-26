@@ -6,6 +6,12 @@ import DeleteButton from './DeleteButton';
 import FileNames from './FileNames';
 import When from './When';
 
+/** Reports made before the list kept results have none. */
+function Result({ brief }) {
+  if (!brief?.text) return <span className="muted">Open to see</span>;
+  return <><b>{brief.text}</b>{brief.open > 0 ? <small className="off">{brief.open.toLocaleString('en-US')} to check</small> : brief.open === 0 && <small>Nothing to check</small>}</>;
+}
+
 export default function ReportList({ reports }) {
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
@@ -34,13 +40,13 @@ export default function ReportList({ reports }) {
             </div>
             {shown.length ? (
               <table className="all">
-                <thead><tr><th>Files</th><th>Type</th><th>Created</th><th><span className="sr">Delete</span></th></tr></thead>
+                <thead><tr><th>Report</th><th>Result</th><th>Created</th><th><span className="sr">Delete</span></th></tr></thead>
                 <tbody>{shown.map((r) => {
                   const Type = /reconciliation/i.test(r.title) ? Scale : ChartNoAxesColumn;
                   return (
                     <tr key={r.id}>
-                      <td><Link className="open" href={`/reports/${r.id}`}><span className="tile"><Type size={17} /></span><FileNames files={r.files} /></Link></td>
-                      <td>{r.title}</td>
+                      <td><Link className="open" href={`/reports/${r.id}`}><span className="tile"><Type size={17} /></span><span className="what"><FileNames files={r.files} /><small>{r.title}</small></span></Link></td>
+                      <td><Result brief={r.brief} /></td>
                       <td><When time={r.time} /></td>
                       <td><DeleteButton report={r} onDeleted={() => { setGone([...gone, r.id]); heading.current.focus(); }} /></td>
                     </tr>

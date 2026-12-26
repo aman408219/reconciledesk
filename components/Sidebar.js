@@ -2,10 +2,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FilePlus2, Files, Moon, Sun } from 'lucide-react';
-import FileNames from './FileNames';
-import When from './When';
 
-export default function Sidebar({ reports }) {
+export default function Sidebar({ children }) {
   const at = usePathname();
   const flip = () => {
     const h = document.documentElement;
@@ -19,17 +17,7 @@ export default function Sidebar({ reports }) {
         <Link href="/" aria-current={at === '/' ? 'page' : undefined}><FilePlus2 size={18} />New report</Link>
         <Link href="/reports" aria-current={at === '/reports' ? 'page' : undefined}><Files size={18} />All reports</Link>
       </nav>
-      {reports.length > 0 && (
-        <div className="recent">
-          <h2>Recent</h2>
-          {reports.map((r) => (
-            <Link key={r.id} href={`/reports/${r.id}`} aria-current={at === `/reports/${r.id}` ? 'page' : undefined}>
-              <FileNames files={r.files} max={1} />
-              <span className="kind">{r.title.replace(/ report$/, '')}, <When time={r.time} short /></span>
-            </Link>
-          ))}
-        </div>
-      )}
+      {children}
       {/* Only the browser knows the theme, so both labels are here and globals.css shows the one that applies. */}
       <button className="theme" onClick={flip}>
         <Moon size={18} className="to-dark" /><span className="to-dark">Dark theme</span>

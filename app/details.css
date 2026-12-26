@@ -1,44 +1,68 @@
-/* The report page: Details, PDF, and Files and notes. */
-.details{display:grid;grid-template-columns:248px minmax(0,1fr);gap:20px;align-items:start}.details:not(:has(nav)){grid-template-columns:minmax(0,1fr)}
-.tables,.data,.pdf,.used,.notes{background:var(--paper);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--lift);min-width:0}
-.tables{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;padding:8px;display:grid;gap:2px}.tables button{display:block;width:100%;text-align:left;border:0;border-radius:7px;background:none;padding:8px 10px}.tables button:hover{background:var(--hover)}.tables [aria-current]{background:var(--wash)}.tables [aria-current] span{font-weight:600}.tables button:focus-visible{outline-offset:-2px}
-.tables span{display:block;font-weight:500}.tables small{display:block;font-size:13px;line-height:18px;color:var(--soft);font-variant-numeric:tabular-nums}.tables small.off{color:var(--red)}
+/* The report page: the tables under Details, the panel of one row, the PDF, and Files and notes. */
+.details{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}.details.many{grid-template-columns:264px minmax(0,1fr);gap:16px}
+.tables,.data,.pdf,.used,.notes{background:var(--paper);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--lift);min-width:0}
+
+/* The list of tables: a column next to a Noon report, a row of tabs for a few tables */
+.tables button{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-radius:8px;background:none;text-align:start;font-weight:500;color:var(--soft)}.tables button:hover{background:var(--hover);color:var(--ink)}.tables button:focus-visible{outline-offset:-2px}.tables [aria-current]{background:var(--wash);color:var(--ink)}.tables [aria-current]:hover{background:var(--wash)}.tables button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tables small{flex:none;min-width:24px;padding:1px 7px;border-radius:6px;font-size:12px;line-height:18px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;color:var(--soft)}.tables small.warn{background:var(--warn-w);color:var(--warn)}
+.many .tables{position:relative;overflow-y:auto;padding:8px}.many .tables>div+div{margin-top:8px;padding-top:8px;border-top:1px solid var(--rule)}.many .tables p{padding:4px 10px;font-size:13px;line-height:18px;font-weight:600}.many .tables button{width:100%;min-height:32px;padding:5px 6px 5px 10px}
+.details:not(.many) .tables{justify-self:start;max-width:100%;padding:4px;overflow-x:auto}.details:not(.many) .tables>div{display:flex;gap:4px}.details:not(.many) .tables button{min-height:34px;padding:6px 10px 6px 12px}
 .pick{display:none;gap:5px;color:var(--ink);font-weight:500;min-width:0}.pick select{width:100%;min-width:0;font-weight:400;text-overflow:ellipsis}
 
-.data h2{padding:16px 20px 0;scroll-margin-top:20px}.data h2:focus{outline:0}.data>.muted{padding:4px 20px 0;max-width:90ch}
-.tools{display:flex;gap:10px 16px;flex-wrap:wrap;padding:14px 20px;align-items:center;scroll-margin-top:16px}.tools:empty{padding:0 0 14px}@media(min-width:561px){.tools:not(:has(.search,.chips)){padding:0 0 14px}}
-.search{display:flex;gap:8px;align-items:center;color:var(--soft);flex:0 1 260px}.search svg{flex:none}.search input{border:0;padding:0;min-height:24px;background:none;outline:0;width:100%;min-width:0;color:var(--ink)}
-.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{border:1px solid var(--rule-2);background:var(--paper);border-radius:7px;min-height:34px;padding:5px 11px;font-weight:500;color:var(--soft);text-align:left}.chips button:hover{border-color:var(--edge);color:var(--ink)}.chips small{margin-left:3px;font-size:13px;font-variant-numeric:tabular-nums}.chips [aria-pressed=true]{border-color:var(--link);background:var(--tint);color:var(--ink);font-weight:600}
+/* One table */
+.data{display:flex;flex-direction:column;overflow:hidden}.data-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 20px;padding:14px 20px 0}.data-head>div{min-width:0}.data h2{font-size:17px;line-height:24px;scroll-margin-top:20px}.data h2:focus{outline:0}.data-head .muted{margin-top:2px;max-width:100ch}.data-head .see{min-height:0}.data-acts{display:flex;gap:10px;flex:none}.data-acts .btn{min-height:34px;font-weight:500}
+.tools{display:flex;gap:10px 14px;flex-wrap:wrap;padding:12px 20px 14px;align-items:center;scroll-margin-top:16px}.tools:empty{padding:0 0 14px}@media(min-width:561px){.tools:not(:has(.chips)){padding:0 0 14px}}
+.search{display:flex;gap:8px;align-items:center;color:var(--soft);width:260px;min-width:0}.search svg{flex:none}.search input{border:0;padding:0;min-height:24px;background:none;outline:0;width:100%;min-width:0;color:var(--ink)}.data .search{min-height:34px;padding-block:4px}
+.chips{display:flex;gap:2px;flex-wrap:wrap;padding:3px;border-radius:9px;background:var(--wash)}.chips button{border:0;background:none;border-radius:7px;min-height:28px;padding:4px 10px;font-weight:500;color:var(--soft);text-align:start}.chips button:hover{color:var(--ink)}.chips small{margin-inline-start:4px;font-size:13px;font-variant-numeric:tabular-nums}.chips [aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgb(16 24 40/.14)}[data-theme=dark] .chips [aria-pressed=true]{background:var(--rule-2)}
 
-/* Borders stay separate: collapsed ones do not move with sticky cells. */
-.sheet{position:relative;border-block:1px solid var(--rule);overflow:hidden}.scroll{overflow:auto;max-height:max(420px,calc(100vh - 200px))}.scroll:focus-visible{outline-offset:-2px}
+/* The rows. Borders stay separate, because collapsed ones do not move with cells that stay in view. */
+.sheet{position:relative;border-block:1px solid var(--rule);overflow:hidden;min-height:0;display:flex}.scroll{flex:1;min-width:0;overflow:auto;max-height:max(420px,calc(100vh - 200px))}.scroll:focus-visible{outline-offset:-2px}
 .sheet[data-after]:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset -14px 0 12px -13px rgb(0 0 0/.22);z-index:4}
-.scroll table{width:100%;border-collapse:separate;border-spacing:0}.scroll th,.scroll td{text-align:left;font-weight:400;vertical-align:baseline;overflow-wrap:break-word}
-.scroll thead th{position:sticky;top:0;z-index:2;background:var(--hover);border-bottom:1px solid var(--rule);vertical-align:bottom}.scroll thead button{border:0;background:none;font-weight:500;color:var(--soft);padding:9px 12px;text-align:left}.scroll thead button:hover,.scroll [aria-sort] button{color:var(--ink)}.scroll thead button:focus-visible{outline-offset:-2px}
-/* The sort sign sits partly in the padding, on the side away from the figures, so headings keep their width. */
-.scroll thead svg{margin:0 -8px 0 4px;vertical-align:-2px;color:var(--edge)}.scroll thead .num svg{margin:0 4px 0 -8px}.scroll thead button:hover svg,.scroll [aria-sort] svg{color:var(--ink)}
-.scroll tbody th,.scroll td{padding:10px 12px;border-bottom:1px solid var(--rule)}.scroll tbody tr:last-child>*{border-bottom:0}.scroll tbody th{font-weight:500;max-width:260px}.scroll .desc{min-width:200px}
-.scroll tr>:first-child{position:sticky;left:0;z-index:1;background:var(--paper)}.scroll tbody tr>:first-child{padding-left:20px}.scroll thead tr>:first-child{z-index:3;background:var(--hover)}.scroll thead tr>:first-child button{padding-left:20px}.scroll tr>:last-child,.scroll thead tr>:last-child button{padding-right:20px}.scroll thead tr>:last-child{padding-right:0}.sheet[data-before] tr>:first-child{box-shadow:9px 0 10px -9px rgb(0 0 0/.25)}
-.scroll tbody tr:hover>*{background:var(--hover)}
-.scroll .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.scroll thead .num{white-space:normal}.scroll .num button{text-align:right}
-.scroll .gap{font-weight:600}.scroll .quiet,.scroll .none{color:var(--soft);font-weight:400}.scroll .nowrap{white-space:nowrap}.scroll .label{display:none}
-.scroll .state{white-space:nowrap}.scroll .off:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--red)}.scroll .ok svg{margin:0 6px 0 -3px;vertical-align:-2px;color:var(--ok)}
-.nothing{margin-top:14px;border-top:1px solid var(--rule);padding:24px 20px 26px;color:var(--soft);overflow-wrap:anywhere}.nothing b{color:var(--ink);font-size:15px}.nothing .good{display:flex;gap:8px;align-items:center;margin-bottom:2px}.nothing .good svg{flex:none;color:var(--ok)}.nothing .btn{margin-top:14px;white-space:normal}.tools+.nothing{margin-top:0}
-.pager{display:flex;gap:12px;align-items:center;padding:12px 20px;color:var(--soft);font-variant-numeric:tabular-nums}.pager span:first-child{margin-right:auto}
+.scroll table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.scroll :is(th,td){text-align:start;font-weight:400;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll thead :is(th,td){position:sticky;top:0;z-index:2;background:var(--hover);border-bottom:1px solid var(--rule);vertical-align:bottom;white-space:normal}.scroll thead button{width:100%;border:0;background:none;padding:8px 13px;font-size:13px;line-height:18px;font-weight:500;color:var(--soft);text-align:start}.scroll thead button:hover,.scroll [aria-sort] button{color:var(--ink)}.scroll thead button:focus-visible{outline-offset:-2px}
+/* The sort sign shows on the sorted column, and on the others when the pointer or the keyboard is there. */
+.scroll thead svg{width:13px;margin:0 0 0 3px;vertical-align:-3px;color:var(--edge);opacity:0}.scroll thead .num svg{margin:0 3px 0 0}.scroll thead button:is(:hover,:focus-visible) svg,.scroll [aria-sort] svg{color:var(--ink);opacity:1}@media(hover:none){.scroll thead svg{opacity:1}}
+.scroll tbody :is(th,td){height:39px;padding:4px 13px;border-bottom:1px solid var(--rule)}.scroll tbody tr{cursor:pointer;scroll-margin-block:46px}.scroll tbody tr:last-child>*{border-bottom:0}
+.scroll tr>:first-child{position:sticky;left:0;z-index:1;background:var(--paper)}.scroll tbody tr>:first-child{padding-left:20px}.scroll thead tr>:first-child{z-index:3;background:var(--hover)}.scroll thead tr>:first-child button{padding-left:20px}.scroll tbody tr>:last-child,.scroll thead tr>:last-child button,.scroll tfoot tr>:last-child{padding-right:20px}.sheet[data-before] tr>:first-child{box-shadow:9px 0 10px -9px rgb(0 0 0/.25)}
+.scroll tbody tr:hover>*{background:var(--hover)}.scroll tbody tr.on>*{background:var(--tint)}.scroll .row-open{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.scroll .num{text-align:end}.scroll .num button{text-align:end}.scroll .gap{font-weight:600}.scroll :is(.quiet,.none){color:var(--soft)}.scroll .label{display:none}
+/* The status or the profit is the answer of a row, so it stays in view when a wide table scrolls. */
+@media(min-width:561px){.scroll tbody .pin{position:sticky;z-index:1;background:var(--paper)}.scroll thead .pin{z-index:3}.sheet[data-after]:has(.pin):after{display:none}.sheet[data-after] :not(.pin)+.pin{box-shadow:-9px 0 10px -9px rgb(0 0 0/.25)}
+.scroll tfoot :is(th,td){position:sticky;bottom:0;z-index:2;height:41px;padding:4px 13px;border-top:1px solid var(--rule-2);background:var(--hover);font-weight:600}.scroll tfoot :is(.pin,tr>:first-child){z-index:3;background:var(--hover)}.scroll tfoot tr>:first-child{padding-left:20px}}
+.nothing{border-top:1px solid var(--rule);padding:24px 20px 26px;color:var(--soft);overflow-wrap:anywhere}.data-head+.nothing{margin-top:14px}.nothing b{color:var(--ink);font-size:15px}.nothing .good{display:flex;gap:8px;align-items:center;margin-bottom:2px}.nothing .good svg{flex:none;color:var(--ok)}.nothing .btn{margin-top:14px;white-space:normal}
+.pager{display:flex;gap:6px;align-items:center;min-height:44px;padding:5px 12px 5px 20px;color:var(--soft);font-variant-numeric:tabular-nums}.pager span:first-child{margin-inline-end:auto}.icon[aria-disabled=true]{opacity:.35;cursor:default;background:none}
 
-.pdf header{display:flex;gap:12px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 20px}.pdf header p{color:var(--soft);max-width:70ch}.pdf iframe{display:block;width:100%;height:80vh;border:0;border-top:1px solid var(--rule);border-radius:0 0 9px 9px;background:var(--wash)}
-.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px 20px;align-items:start}.about h2{margin-bottom:10px}
+/* A wide screen shows the tables like an app: the page stays, the rows move. */
+@media(min-width:1101px) and (min-height:600px){
+main:has(.details.many){height:100dvh}.page:has(.details.many){flex:1;min-height:0;display:grid;padding-block:16px}
+.details.many{min-height:0;grid-template-rows:minmax(0,1fr)}.many :is(.tables,.data){max-height:100%;min-height:0}.many .scroll{max-height:none}
+}
+
+/* Everything about one row, over the right side of the page. The rest of the page still works. */
+.row-panel{position:fixed;inset:12px 12px 12px auto;z-index:8;width:min(440px,100vw - 24px);display:flex;flex-direction:column;border:1px solid var(--rule-2);border-radius:14px;background:var(--paper);box-shadow:var(--pop);animation:come .16s ease-out}
+.row-panel>header{display:flex;align-items:center;gap:2px;padding:8px 8px 8px 22px;border-bottom:1px solid var(--rule)}.row-panel>header p{margin-inline-end:auto;font-variant-numeric:tabular-nums}
+.row-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 22px 26px;display:grid;align-content:start;gap:18px;overflow-wrap:anywhere}.row-name h2{font-size:18px;line-height:25px}.row-name h2:focus{outline:0}.row-name p{margin-top:4px}.row-name b{color:var(--ink);font-weight:500}
+.copy{display:inline-flex;align-items:center;gap:5px;margin-inline-start:8px;padding:1px 8px;border:1px solid var(--rule-2);border-radius:6px;background:none;font-size:13px;line-height:20px;color:var(--soft)}.copy:hover{color:var(--ink);border-color:var(--edge)}
+.row-status{display:grid;justify-items:start;gap:8px;padding:12px 14px;border:1px solid var(--rule);border-radius:10px}
+.pairs>div{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:7px 0}.pairs>div+div{border-top:1px solid var(--rule)}.pairs dt{flex:none;max-width:60%;color:var(--soft)}.pairs dd{margin:0;text-align:end;font-weight:500;font-variant-numeric:tabular-nums}.pairs .none{color:var(--soft)}
+.row-body h3{font-size:15px;font-weight:600}.links{display:grid;gap:10px;margin-top:10px}.links li{padding:10px 14px;border:1px solid var(--rule);border-radius:10px}.links button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:2px 0;border:0;background:none;font-weight:600;text-align:start;color:var(--link)}.links button:hover{text-decoration:underline;text-underline-offset:3px}.links svg{flex:none}.links .pairs>div{padding:3px 0;border:0}.links .tag{margin-top:4px}
+
+.pdf header{display:flex;gap:12px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 20px}.pdf header p{color:var(--soft);max-width:70ch}.pdf .frame{border-top:1px solid var(--rule);border-radius:0 0 11px 11px;overflow:hidden}.pdf iframe{display:block;width:100%;height:80vh;border:0}.pdf .bone iframe{opacity:0}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px 16px;align-items:start}.about h2{margin-bottom:10px}
 .used li,.notes li{padding:12px 20px;border-top:1px solid var(--rule);overflow-wrap:anywhere}.used li:first-child,.notes li:first-child{border:0}.used li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 20px}.used b{grid-column:1/-1}.used span{color:var(--soft)}.used .rows{font-variant-numeric:tabular-nums}
 
-@media(max-width:1240px){.details{grid-template-columns:minmax(0,1fr);gap:16px}.tables{display:none}.table-pick{display:grid;max-width:460px}}
+@media(max-width:1100px){.details.many{grid-template-columns:minmax(0,1fr);gap:16px}.many .tables{display:none}.many .table-pick{display:grid;max-width:460px}}
+@media(pointer:coarse){.row-open{min-height:24px}.chips button{min-height:38px}.copy{min-height:32px}.links button{min-height:36px}}
 /* Phones: each row becomes a small entry, so nothing scrolls sideways. The labels then come from the cells. */
 @media(max-width:560px){
-.data h2,.data>.muted,.tools,.pager,.nothing,.pdf header,.used li,.notes li{padding-inline:16px}.tools{gap:12px}.chips{display:none}.search{flex:1 0 100%}.pick{display:grid;flex:3 1 0}.chips+.pick{flex-grow:4}
-.scroll{overflow:visible;max-height:none}.scroll table,.scroll tbody{display:block}.scroll thead{display:none}
-.scroll tbody tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:13px 16px 14px;border-bottom:1px solid var(--rule)}.scroll tbody tr:last-child{border:0}.scroll tbody tr:hover>*{background:none}
-.scroll tbody tr>*,.scroll tbody tr>:first-child,.scroll tbody tr>:last-child{position:static;display:flex;justify-content:space-between;gap:16px;flex:0 0 100%;order:2;max-width:none;min-width:0;padding:0;border:0;white-space:normal}.scroll tbody tr>.none{display:none}
-.scroll .label{display:block;color:var(--soft);font-weight:400;flex:none;max-width:60%;overflow-wrap:anywhere}.scroll td>:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
-.scroll tbody tr>:first-child{order:0;flex:1 1 auto;font-weight:600;font-size:15px}.scroll tbody tr>.state{order:0;flex:0 1 auto}.scroll tbody tr>.desc{order:1;color:var(--soft);margin-bottom:3px}.scroll td.desc>:last-child{text-align:left}
+.tables,.details:not(.many) .tables{display:none}.table-pick{display:grid}.data-head{flex-direction:column;align-items:stretch;gap:12px;padding-inline:16px}.data-acts>*{flex:1}.search+.btn{flex:none;width:44px;padding:0}.search+.btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tools,.pager,.nothing,.pdf header,.used li,.notes li{padding-inline:16px}.tools{gap:12px}.tools .chips{display:none}.data .search{min-height:44px}.tools .pick{display:grid;flex:3 1 0}.chips+.pick{flex-grow:4}
+.sheet{display:block}.scroll{overflow:visible;max-height:none}.scroll table,.scroll tbody,.scroll tfoot{display:block;min-width:0!important}.scroll :is(thead,colgroup,.fill){display:none}
+.scroll :is(tbody,tfoot) tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:13px 16px 14px;border-bottom:1px solid var(--rule)}.scroll tbody tr:last-child{border:0}.scroll tbody tr:is(:hover,.on)>*{background:none}.scroll tbody tr.on{background:var(--tint)}
+.scroll :is(tbody,tfoot) tr>*,.scroll :is(tbody,tfoot) tr>:first-child,.scroll :is(tbody,tfoot) tr>:last-child{position:static;display:flex;justify-content:space-between;gap:16px;flex:0 0 100%;order:2;height:auto;min-width:0;padding:0;border:0;background:none;white-space:normal;overflow:visible}.scroll tr>.none{display:none!important}
+.scroll .label{display:block;color:var(--soft);font-weight:400;flex:none;max-width:60%;overflow-wrap:anywhere}.scroll td>:last-child{text-align:end;min-width:0;overflow-wrap:anywhere}
+.scroll :is(tbody,tfoot) tr>:first-child{order:0;flex:1 1 auto;font-weight:600;font-size:15px}.scroll .row-open{white-space:normal}.scroll tbody tr>.state{order:0;flex:0 1 auto}.scroll tbody tr>.desc{order:1;color:var(--soft);margin-bottom:3px}.scroll td.desc>:last-child{text-align:start}
 .scroll tr>:first-child>.label,.scroll .state>.label,.scroll .desc>.label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.pager{flex-wrap:wrap;justify-content:space-between}.pager [role=status]{flex:0 0 100%}
+.scroll tfoot tr{border-top:1px solid var(--rule-2);border-bottom:0;background:var(--hover);font-weight:600}
+.pager{flex-wrap:wrap}.row-panel{inset:0;width:100%;border:0;border-radius:0}.row-panel>header{padding-inline-start:16px}.row-body{padding-inline:16px}
 }
+@media(prefers-reduced-motion:reduce){.row-panel{animation:none}}
