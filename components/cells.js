@@ -40,8 +40,8 @@ export function layout(table, columns, sides, totals) {
   const px = columns.map((c, i) => {
     if (c.desc) return 250;
     const head = twoLines(c.name) * 0.94 + 18, edge = 28 + (i === 0 || i === columns.length - 1 ? 8 : 0);
-    const long = table.rows.reduce((n, r) => Math.max(n, wide(c.kind === 'status' ? named(r[i], sides) : r[i])), totals ? wide(i ? totals[i] : 'Total') : 0);
-    if (c.kind === 'status') return Math.max(long * 0.94 + 36, head) + edge; // 36: the edges of the label and its tick
+    if (c.kind === 'status') return Math.max(head, ...[...new Set(table.rows.map((r) => r[i]))].map((v) => wide(named(v, sides)) * 0.94 + (isOk(v) ? 36 : 18))) + edge; // the label has its own edges, and a tick when all is well
+    const long = table.rows.reduce((n, r) => Math.max(n, wide(r[i])), totals ? wide(i ? totals[i] : 'Total') : 0);
     return Math.min(300, Math.max(long, head) + edge);
   }).map(Math.ceil);
   const desc = columns.findIndex((c) => c.desc), last = columns.length - 1;

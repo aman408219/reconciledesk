@@ -66,5 +66,5 @@ function Link({ x, table, sides, onOpen }) {
 function CopyCode({ code }) {
   const [done, setDone] = useState(false);
   useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 2000); return () => clearTimeout(t); }, [done]);
-  return <button type="button" className="copy" onClick={() => navigator.clipboard.writeText(code).then(() => setDone(true), () => {})}>{done ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}<span role="status">{done ? 'Copied' : 'Copy'}</span></button>;
+  return <button type="button" className="copy" onClick={() => navigator.clipboard?.writeText(code).then(() => setDone(true), () => {})}>{done ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}<span role="status">{done ? 'Copied' : 'Copy'}</span></button>;
 }
